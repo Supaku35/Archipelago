@@ -40,6 +40,8 @@ The first Windows attempt reached the hotkey and found six event contexts withou
 
 **Candidate 05 · Direct return from the job picker.** The mod holds opening event 501 where it would normally start the intro. Once the native picker closes, the existing helper builds the chosen character into the pre-Stia world. The mod installs that save, sets the event’s return map, position and facing to the verified workshop spawn, and releases the event. Automated checks cover job previews, a delayed helper, failed installation, and a field that is still dark or lacks a player at the workshop. Windows acceptance requires the job confirmation to be the player's last input before visible, controllable Wishvale. The chosen LV1 protagonist and Stia should be outside the built workshop with “Speak to Stia in Wishvale” available.
 
+**Candidate 05 · First Windows run.** Event 501 confirmed job 2. The helper stopped because the character snapshot omitted `SaveDataGameVariable`, and the mod restored the original intro command. The revised builder accepts an absent variable table and checks any present table for Archipelago bindings. The next live check is whether the event returns the player to the workshop once the helper finishes.
+
 ## What we can reproduce today
 
 | Evidence | What it establishes |

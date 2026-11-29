@@ -104,6 +104,21 @@ class WishvaleStartTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unbound"):
             start.build(self.world, prefix + start.encode_tags(donor) + bytes(4))
 
+    def test_opening_character_with_no_game_variables(self):
+        prefix, donor = start.document(self.world)
+        expected = start.build(self.world, self.world, outside_workshop=True)
+        variables = donor.pop("SaveDataGameVariable")
+        def build_donor():
+            return start.build(self.world, prefix + start.encode_tags(donor) + bytes(4), outside_workshop=True)
+
+        self.assertEqual(build_donor(), expected)
+        donor["SaveDataGameVariable"] = variables
+        variables.value = start.encode_rows({})
+        self.assertEqual(build_donor(), expected)
+        variables.value = struct.pack("<i", -1)
+        with self.assertRaisesRegex(ValueError, "Invalid row count"):
+            build_donor()
+
     def test_job_two_can_equip_a_weapon_without_a_bag_row(self):
         prefix, donor = start.document(self.world)
         avatar = start.fields(donor["SaveDataMainCharacter"])

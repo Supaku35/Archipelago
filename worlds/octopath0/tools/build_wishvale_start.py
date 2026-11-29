@@ -207,8 +207,10 @@ def build(template, character, name=None, *, outside_workshop=False):
     require(integer(avatar["ReleasedJob"]) == 1 << job, "Choose an early character with only the starting job unlocked")
     donor_pcs = records(donor["SaveDataPC"], "PCMsdID")
     require(1 <= integer(donor_pcs[HERO]["NowLv"]) <= 6, "Choose an early character at LV1–6")
-    donor_variables = records(donor["SaveDataGameVariable"], "GameVariableMtdID")
-    require(not any(900000100 <= k <= 900000169 for k in donor_variables), "Choose an unbound character save")
+    # The opening can serialize the chosen character before it has any game variables.
+    if "SaveDataGameVariable" in donor:
+        donor_variables = records(donor["SaveDataGameVariable"], "GameVariableMtdID")
+        require(not any(900000100 <= k <= 900000169 for k in donor_variables), "Choose an unbound character save")
 
     world["SaveDataMainCharacter"].value = donor["SaveDataMainCharacter"].value
     names = fields(donor["SaveNames"])
