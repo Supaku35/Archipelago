@@ -8,6 +8,23 @@ from generated_room import GeneratedRoom
 from two_chest_profiles import REVISED_SLOT_DATA
 
 
+FROSTLANDS_SLOT_DATA = {
+    "prototype_schema": 3,
+    "prototype_goal": "receive_two_small_shields",
+    "locations": [
+        {"name": "Wishvale Trail - West Stump Chest", "ap_location_id": 50001, "game_treasure_id": 70115},
+        {"name": "Cerulean Caverns - Southwest Cliff Chest", "ap_location_id": 50002, "game_treasure_id": 70117},
+        {"name": "West Emberglow Wilds - Southeast of Save Chest", "ap_location_id": 50003, "game_treasure_id": 1090},
+        {"name": "West Emberglow Wilds - Western Chest", "ap_location_id": 50004, "game_treasure_id": 1092},
+    ],
+    "items": [
+        {"name": "Small Shield", "ap_item_id": 91001, "game_item_id": 110001, "quantity": 1},
+        {"name": "Healing Grape", "ap_item_id": 91002, "game_item_id": 51904, "quantity": 1},
+        {"name": "Inspiriting Plum", "ap_item_id": 91003, "game_item_id": 51907, "quantity": 1},
+    ],
+}
+
+
 class GeneratedMappingTests(unittest.TestCase):
     def setUp(self):
         self.room = GeneratedRoom("01234", "OT0TwoChest")
@@ -29,7 +46,7 @@ class GeneratedMappingTests(unittest.TestCase):
 
     def test_reject_unsupported_schema_unsafe_grants_and_swapped_treasures(self):
         for key, value in (("prototype_schema", True), ("prototype_schema", 3),
-                           ("prototype_goal", "other")):
+                           ("prototype_schema", 4), ("prototype_goal", "other")):
             with self.assertRaises(RuntimeError):
                 self.room.validate_slot(dict(self.slot, **{key: value}), self.package)
         for key, value in (("game_item_id", 110000), ("quantity", True), ("quantity", 2)):
@@ -40,3 +57,22 @@ class GeneratedMappingTests(unittest.TestCase):
         self.slot["locations"][0]["game_treasure_id"] = 70115
         with self.assertRaises(RuntimeError):
             self.room.validate_slot(self.slot, self.package)
+
+    def test_frostlands_schema_three_mappings(self):
+        room = GeneratedRoom("113001", "OT0Frostlands")
+        slot = copy.deepcopy(FROSTLANDS_SLOT_DATA)
+        package = {
+            "location_name_to_id": {r["name"]: r["ap_location_id"] for r in slot["locations"]},
+            "item_name_to_id": {i["name"]: i["ap_item_id"] for i in slot["items"]},
+        }
+        room.validate_slot(slot, package)
+
+        bad_item = copy.deepcopy(slot)
+        bad_item["items"][1]["game_item_id"] = 99999
+        with self.assertRaises(RuntimeError):
+            room.validate_slot(bad_item, package)
+
+        bad_chest = copy.deepcopy(slot)
+        bad_chest["locations"][3]["game_treasure_id"] = 70328
+        with self.assertRaises(RuntimeError):
+            room.validate_slot(bad_chest, package)

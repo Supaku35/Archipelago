@@ -4,9 +4,23 @@ from BaseClasses import Item, ItemClassification, Location
 from Options import PerGameCommonOptions, Toggle
 from worlds.AutoWorld import World
 
-from .items import ITEM_NAME, ITEM_ID, GAME_ITEM_ID, item_name_to_id
-from .locations import CHEST_BY_TREASURE, TWO_CHEST_TEST_IDS, location_name_to_id
-from .regions import create_test_regions
+from .items import (
+    FROSTLANDS_ROUTE_ITEM_NAMES,
+    GAME_ITEM_ID,
+    HEALING_GRAPE_NAME,
+    INSPIRITING_PLUM_NAME,
+    ITEM_ID,
+    ITEM_NAME,
+    ITEM_SPECS,
+    item_name_to_id,
+)
+from .locations import (
+    CHEST_BY_TREASURE,
+    FROSTLANDS_ROUTE_TEST_IDS,
+    TWO_CHEST_TEST_IDS,
+    location_name_to_id,
+)
+from .regions import create_frostlands_route_regions, create_test_regions
 
 
 GAME_NAME = "Octopath Traveler 0"
@@ -17,9 +31,15 @@ class TwoChestTest(Toggle):
     display_name = "Two-Chest Integration Test"
 
 
+class FrostlandsRouteTest(Toggle):
+    """Enable the M3 Frostlands route with directed exits, four chests, and filler items."""
+    display_name = "Frostlands Route Integration Test"
+
+
 @dataclass
 class Octopath0Options(PerGameCommonOptions):
     two_chest_test: TwoChestTest
+    frostlands_route_test: FrostlandsRouteTest
 
 
 class Octopath0Item(Item):
@@ -31,7 +51,7 @@ class Octopath0Location(Location):
 
 
 class Octopath0World(World):
-    """Chest integration prototype with an optional two-chest test."""
+    """Chest integration prototype with two-chest and M3 Frostlands route tests."""
 
     game = GAME_NAME
 
@@ -45,49 +65,93 @@ class Octopath0World(World):
 
     @property
     def test_chests(self):
-        ids = TWO_CHEST_TEST_IDS if self.options.two_chest_test else (70117,)
+        if self.options.frostlands_route_test:
+            ids = FROSTLANDS_ROUTE_TEST_IDS
+        elif self.options.two_chest_test:
+            ids = TWO_CHEST_TEST_IDS
+        else:
+            ids = (70117,)
         return tuple(CHEST_BY_TREASURE[tid] for tid in ids)
 
     def create_regions(self):
-        create_test_regions(self, Octopath0Location)
+        if self.options.frostlands_route_test:
+            create_frostlands_route_regions(self, Octopath0Location)
+        else:
+            create_test_regions(self, Octopath0Location)
 
     def create_item(self, name):
-        if name not in item_name_to_id:
+        if name not in ITEM_SPECS:
             raise KeyError(f"Unknown Octopath 0 prototype item: {name}")
 
-        # Progression only because this item is the temporary test goal.
+        spec = ITEM_SPECS[name]
+        classification = (
+            ItemClassification.progression
+            if spec["progression"]
+            else ItemClassification.filler
+        )
         return Octopath0Item(
             name,
-            ItemClassification.progression,
-            item_name_to_id[name],
+            classification,
+            spec["ap_item_id"],
             self.player,
         )
 
     def create_items(self):
+        if self.options.frostlands_route_test:
+            pool_names = (
+                ITEM_NAME,
+                ITEM_NAME,
+                HEALING_GRAPE_NAME,
+                INSPIRITING_PLUM_NAME,
+            )
+            for name in pool_names:
+                self.multiworld.itempool.append(self.create_item(name))
+            return
+
         for _ in self.test_chests:
             self.multiworld.itempool.append(self.create_item(ITEM_NAME))
 
     def set_rules(self):
         # Generator goal only; this does not report a goal to a live server.
+        required_shields = 2 if self.options.frostlands_route_test else len(self.test_chests)
         self.multiworld.completion_condition[self.player] = (
-            lambda state: state.has(ITEM_NAME, self.player, len(self.test_chests))
+            lambda state: state.has(ITEM_NAME, self.player, required_shields)
         )
 
     def get_filler_item_name(self):
+        if self.options.frostlands_route_test:
+            return HEALING_GRAPE_NAME
         return ITEM_NAME
 
     def fill_slot_data(self):
-        return {
-            "prototype_schema": 2 if self.options.two_chest_test else 1,
-            "prototype_goal": "receive_two_small_shields" if self.options.two_chest_test else "receive_small_shield",
-            "locations": [
-                {"name": name, "ap_location_id": ap_id, "game_treasure_id": treasure_id}
-                for _, name, ap_id, treasure_id in self.test_chests
-            ],
-            "items": [{
+        if self.options.frostlands_route_test:
+            schema = 3
+            goal = "receive_two_small_shields"
+            items = [
+                {
+                    "name": name,
+                    "ap_item_id": ITEM_SPECS[name]["ap_item_id"],
+                    "game_item_id": ITEM_SPECS[name]["game_item_id"],
+                    "quantity": ITEM_SPECS[name]["quantity"],
+                }
+                for name in FROSTLANDS_ROUTE_ITEM_NAMES
+            ]
+        else:
+            schema = 2 if self.options.two_chest_test else 1
+            goal = "receive_two_small_shields" if self.options.two_chest_test else "receive_small_shield"
+            items = [{
                 "name": ITEM_NAME,
                 "ap_item_id": ITEM_ID,
                 "game_item_id": GAME_ITEM_ID,
                 "quantity": 1,
-            }],
+            }]
+
+        return {
+            "prototype_schema": schema,
+            "prototype_goal": goal,
+            "locations": [
+                {"name": name, "ap_location_id": ap_id, "game_treasure_id": treasure_id}
+                for _, name, ap_id, treasure_id in self.test_chests
+            ],
+            "items": items,
         }

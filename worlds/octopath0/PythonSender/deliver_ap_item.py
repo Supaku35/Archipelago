@@ -26,8 +26,10 @@ def main(argv=None, *, run_state=None, room=None):
 
     options = {"room": room} if room is not None else {"revised": revised}
     history = asyncio.run(read_verified_history(**options))
+    items_by_ap = None
     if room is not None:
         seed = room.seed
+        items_by_ap = {row["ap_item_id"]: row for row in room.slot_data["items"]}
         item_id = room.slot_data["items"][0]["ap_item_id"]
     binding = request_save_binding("authorize", **options)
     if binding is None:
@@ -36,7 +38,10 @@ def main(argv=None, *, run_state=None, room=None):
     expect("Live seed", binding["seed"], seed)
     expect("Live team", binding["team"], 0)
     expect("Live slot", binding["slot"], 1)
-    pending = plan_pending(history, binding["next_index"], item_id=item_id)
+    if items_by_ap is not None:
+        pending = plan_pending(history, binding["next_index"], item_ids=set(items_by_ap))
+    else:
+        pending = plan_pending(history, binding["next_index"], item_id=item_id)
 
     if args.replay_index_zero:
         if binding["next_index"] < 1:
@@ -62,7 +67,9 @@ def main(argv=None, *, run_state=None, room=None):
         bridge_item = item["item"]
         if room is not None:
             header = "OT0AP_BOUND_ITEM_V1"
-            bridge_item = room.slot_data["items"][0]["game_item_id"]
+            spec = items_by_ap[item["item"]]
+            bridge_item = spec["game_item_id"]
+            print(f"Delivering {spec['name']} (AP {item['item']} -> game {bridge_item}, qty {spec['quantity']}).", flush=True)
         payload = (
             f"{header}\n{request_id}\n{binding['token']}\n"
             f"{seed}\n0\n1\n{index}\n{bridge_item}\nEND\n"

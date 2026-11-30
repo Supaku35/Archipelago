@@ -16,7 +16,7 @@ EXPECTED_ITEM = {
 }
 
 
-def validate_history(packet, *, item_id=EXPECTED_ITEM["item"]):
+def validate_history(packet, *, item_id=EXPECTED_ITEM["item"], item_ids=None):
     expect("ReceivedItems index", packet.get("index"), 0)
 
     items = packet.get("items")
@@ -32,8 +32,11 @@ def validate_history(packet, *, item_id=EXPECTED_ITEM["item"]):
             raise RuntimeError("Unrecognized NetworkItem representation.")
         if any(type(value) is not int for value in item.values()):
             raise RuntimeError("NetworkItem fields must be integers.")
-        # Source metadata varies; the grant allowlist remains Small Shield only.
-        expect("Supported AP item", item["item"], item_id)
+        if item_ids is not None:
+            if item["item"] not in item_ids:
+                raise RuntimeError(f"Unsupported AP item: expected one of {sorted(item_ids)!r}, got {item['item']!r}.")
+        else:
+            expect("Supported AP item", item["item"], item_id)
         history.append(item)
     return history
 
@@ -42,8 +45,14 @@ async def inspect_history(ws, checked, *, revised=False, slot_data=None):
     if revised:
         slot_data = REVISED_SLOT_DATA
     item_id = EXPECTED_ITEM["item"]
+    item_ids = None
+    items_by_ap = {}
     if slot_data is not None:
-        item_id = slot_data["items"][0]["ap_item_id"]
+        items_by_ap = {row["ap_item_id"]: row for row in slot_data["items"]}
+        if len(items_by_ap) == 1:
+            item_id = slot_data["items"][0]["ap_item_id"]
+        else:
+            item_ids = set(items_by_ap)
     else:
         expect("Server checked locations", sorted(checked), [10000001])
 
@@ -70,7 +79,7 @@ async def inspect_history(ws, checked, *, revised=False, slot_data=None):
                 if command in {"ConnectionRefused", "InvalidPacket"}:
                     raise RuntimeError(f"Server rejected item inspection: {packet!r}")
                 if command == "ReceivedItems":
-                    snapshot = validate_history(packet, item_id=item_id)
+                    snapshot = validate_history(packet, item_id=item_id, item_ids=item_ids)
                     if history is not None and snapshot != history:
                         raise RuntimeError("Conflicting full history snapshots; retry inspection.")
                     history = snapshot
@@ -83,20 +92,29 @@ async def inspect_history(ws, checked, *, revised=False, slot_data=None):
                     continue
                 if history is None:
                     history = []
-                # The shipped solo room places one progression shield at each
-                # chest and has no starting items. Keep server order for indices.
                 sources = []
                 for item in history:
                     expect("Source slot", item["player"], 1)
-                    expect("Shield flags", item["flags"], 1)
+                    spec = items_by_ap[item["item"]]
+                    expected_flags = 1 if spec["name"] == "Small Shield" else 0
+                    expect(f"{spec['name']} flags", item["flags"], expected_flags)
                     sources.append(item["location"])
-                expect("Shield sources for checked chests", sorted(sources), sorted(checked))
+                expect("Item sources for checked chests", sorted(sources), sorted(checked))
             elif history is None:
                 continue
             print(f"HISTORY VERIFIED: packet index=0, item count={len(history)}", flush=True)
             for index, item in enumerate(history):
-                print(f"AP delivery index {index}: {item}", flush=True)
-            print("Mapped game item: Small Shield, ID 110001, quantity 1.", flush=True)
+                if items_by_ap:
+                    spec = items_by_ap[item["item"]]
+                    print(
+                        f"AP delivery index {index}: {item} -> "
+                        f"{spec['name']} (game ID {spec['game_item_id']}, qty {spec['quantity']})",
+                        flush=True,
+                    )
+                else:
+                    print(f"AP delivery index {index}: {item}", flush=True)
+            if not items_by_ap or len(items_by_ap) == 1:
+                print("Mapped game item: Small Shield, ID 110001, quantity 1.", flush=True)
             print(f"Observed AP history length: {len(history)}. No delivery progress written.", flush=True)
             return history
 
@@ -119,14 +137,12 @@ async def read_verified_history(*, revised=False, room=None):
     return history
 
 
-def plan_pending(history, next_index, *, item_id=EXPECTED_ITEM["item"]):
+def plan_pending(history, next_index, *, item_id=EXPECTED_ITEM["item"], item_ids=None):
     # Validate the entire snapshot before planning any delivery.
-    validate_history({"index": 0, "items": history}, item_id=item_id)
+    validate_history({"index": 0, "items": history}, item_id=item_id, item_ids=item_ids)
     if type(next_index) is not int or not 0 <= next_index <= len(history):
         raise RuntimeError(
             "Saved live progress is invalid or exceeds verified history. "
             "Nothing reset or advanced."
         )
     return list(enumerate(history[next_index:], start=next_index))
-
-

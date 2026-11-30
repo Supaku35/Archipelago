@@ -17,6 +17,8 @@ from Utils import restricted_loads
 WORLD = Path(__file__).resolve().parents[1]
 CAVERN = ("Cerulean Caverns - Southwest Cliff Chest", 10070117, 70117)
 TRAIL = ("Wishvale Trail - West Stump Chest", 10070115, 70115)
+WEW_SE = ("West Emberglow Wilds - Southeast of Save Chest", 10001090, 1090)
+WEW_W = ("West Emberglow Wilds - Western Chest", 10001092, 1092)
 
 
 class SeedGenerationTests(unittest.TestCase):
@@ -66,3 +68,56 @@ class SeedGenerationTests(unittest.TestCase):
                     "items": ({"name": "Small Shield", "ap_item_id": 10110001,
                                "game_item_id": 110001, "quantity": 1},),
                 })
+
+    def test_frostlands_route_preset_and_directed_exits(self):
+        rows = [TRAIL, CAVERN, WEW_SE, WEW_W]
+        with tempfile.TemporaryDirectory() as output:
+            subprocess.run([
+                sys.executable, "Generate.py", "--seed", "113001",
+                "--player_files_path", str(WORLD / "Players_OT0Frostlands"),
+                "--outputpath", output, "--spoiler", "0",
+            ], check=True, cwd=WORLD.parents[1],
+                env={**os.environ, "SKIP_REQUIREMENTS_UPDATE": "1"})
+            archive, = Path(output).glob("*.zip")
+            with zipfile.ZipFile(archive) as seed:
+                datafile, = [p for p in seed.namelist() if p.endswith(".archipelago")]
+                data = restricted_loads(zlib.decompress(seed.read(datafile)[1:]))
+
+        self.assertEqual(data["slot_info"][1].name, "OT0Frostlands")
+        placements = data["locations"][1]
+        self.assertEqual(set(placements), {ap_id for _, ap_id, _ in rows})
+        # Nomos' Cabin Chest (10070328) must stay outside the seed for vanilla-reward testing.
+        self.assertNotIn(10070328, placements)
+        placed_items = sorted((item_id, flags) for item_id, player, flags in placements.values())
+        self.assertEqual(placed_items, [
+            (10051904, 0),
+            (10051907, 0),
+            (10110001, 1),
+            (10110001, 1),
+        ])
+        self.assertEqual(data["slot_data"][1], {
+            "prototype_schema": 3,
+            "prototype_goal": "receive_two_small_shields",
+            "locations": tuple({"name": n, "ap_location_id": a, "game_treasure_id": t}
+                               for n, a, t in rows),
+            "items": (
+                {"name": "Small Shield", "ap_item_id": 10110001, "game_item_id": 110001, "quantity": 1},
+                {"name": "Healing Grape", "ap_item_id": 10051904, "game_item_id": 51904, "quantity": 1},
+                {"name": "Inspiriting Plum", "ap_item_id": 10051907, "game_item_id": 51907, "quantity": 1},
+            ),
+        })
+
+    def test_frostlands_route_region_graph(self):
+        from worlds.octopath0.regions import FROSTLANDS_ROUTE_EXITS, FROSTLANDS_ROUTE_REGIONS
+        self.assertEqual(
+            FROSTLANDS_ROUTE_REGIONS,
+            ("Wishvale", "Wishvale Trail", "Cerulean Caverns", "West Emberglow Wilds"),
+        )
+        menu_exits = [dst for src, dst in FROSTLANDS_ROUTE_EXITS if src == "Menu"]
+        self.assertEqual(menu_exits, ["Wishvale"])
+        self.assertIn(("Wishvale", "Wishvale Trail"), FROSTLANDS_ROUTE_EXITS)
+        self.assertIn(("Wishvale Trail", "Wishvale"), FROSTLANDS_ROUTE_EXITS)
+        self.assertIn(("Wishvale Trail", "Cerulean Caverns"), FROSTLANDS_ROUTE_EXITS)
+        self.assertIn(("Cerulean Caverns", "Wishvale Trail"), FROSTLANDS_ROUTE_EXITS)
+        self.assertIn(("Wishvale Trail", "West Emberglow Wilds"), FROSTLANDS_ROUTE_EXITS)
+        self.assertIn(("West Emberglow Wilds", "Wishvale Trail"), FROSTLANDS_ROUTE_EXITS)

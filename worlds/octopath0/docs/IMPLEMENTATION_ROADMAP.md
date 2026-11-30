@@ -1,8 +1,8 @@
 # Octopath Traveler 0 Archipelago implementation roadmap
 
-**Current milestone · M2, a repeatable post-intro Wishvale start.** The two-room binding, chest submission and shield delivery playtest passed in-game, including crossed saves in both directions. Wishvale Candidate 01 passed the offline start playtest, including the Stia transition and disk reload. Candidate 02 also passed with a separately created Hunter. The native job picker opens directly after customization in the opt-in Windows prototype. Candidate 03 loaded outside the workshop. Candidate 04 built the selected character but its restart reached the title, where the load callback timed out. Candidate 05 installed the customized save and ended the opening event, but the active level stayed on the customization map. Candidate 06 reached the idle customization map without logging a travel request. Candidate 07 submitted a spawn name shared by multiple maps and timed out with no active field. A normal fast-travel trace identified the destination field and entrance. Candidate 09 reached playable Wishvale at the recorded workshop pose. Candidate 10 tests the selected job’s starting loadout, skipped intro items and full party HP/SP.
+**Current milestone · M4, first progression item that opens a route.** M3 is complete in-game: the Frostlands route preset (`OT0Frostlands`, schema 3) connects Wishvale, Wishvale Trail, Cerulean Caverns, and West Emberglow Wilds through real directed exits, suppresses and reports all four enabled chests (`70115`, `70117`, `1090`, `1092`), delivers both progression (`Small Shield` ×2) and filler (`Healing Grape`, `Inspiriting Plum`) items across map transitions and disk reload, and leaves Nomos’ Cabin Chest (`70328`) outside the seed with its vanilla Eerie Statue reward intact. Next is M4: gating a real region boundary with a progression unlock item and verifying a two-player multiworld exchange.
 
-This is the working implementation order. The [original design notes](Octopath%200%20Archipelago.md) remain the reference for area inventories, route details, chapter thresholds and desired settings. The first proposed playable release targets **Master of All**, the design’s default goal. Bestower of All and Traveler Hunt have their own milestones. Milestone order is a recommendation. A playtest result can change it.
+This is the working implementation order. The [original design notes](https://www.google.com/search?q=Octopath%25200%2520Archipelago.md) remain the reference for area inventories, route details, chapter thresholds and desired settings. The first proposed playable release targets **Master of All**, the design’s default goal. Bestower of All and Traveler Hunt have their own milestones. Milestone order is a recommendation. A playtest result can change it.
 
 ## Wishvale candidate 01
 
@@ -56,79 +56,110 @@ The first Windows attempt reached the hotkey and found six event contexts withou
 
 **Candidate 09 · Windows arrival passed.** Job 2 reached the workshop at the expected coordinates and facing. The player reported missing starting weapons and armor, Vacuum Slice Mastery, favorite food, Sword of the Watch and Villager’s Clothes. Both travelers had the offline bed-test values of 1 HP and 0 SP.
 
-**Candidate 10 · Live starter kit.** Read the selected job’s default weapons, shield, head and body armor and both LV1 base HP/SP values from CharaPlayer at job confirmation. Build equipped and owned items in the staged save, enforce ownership minima for shared gear, and restore the fixed intro rewards. Keep any donor favorite dish or use the basic custom-named dish observed in both natural starts. Check the selected loadout and bag in the active save and fill each traveler to the game-reported maxima on arrival. Menu and disk-reload results await a Windows run.
+**Candidate 10 · Live starter kit.** Read the selected job’s default weapons, shield, head and body armor and both LV1 base HP/SP values from CharaPlayer at job confirmation. Build equipped and owned items in the staged save, enforce ownership minima for shared gear, and restore the fixed intro rewards. Keep any donor favorite dish or use the basic custom-named dish observed in both natural starts. Check the selected loadout and bag in the active save and fill each traveler to the game-reported maxima on arrival. Automated verification for build `7d8e1a9` (mod `0027829`) passed 16 Python world/helper tests and three Lua test suites.
+
+**2026-11-30 · Candidate 10 accepted, persistence verified, and M2 closed in-game.** On build `7d8e1a9` (mod `0027829`), the player verbally confirmed the live start and starter kit (“Everything is working as expected”) after inspecting equipment, inventory, and full HP/SP before resting. No separate Candidate 10 arrival log was attached (the latest attached arrival log remains Candidate 09, job 2), and live runs do not yet establish a matrix across all eight jobs. The player then completed the Wishvale Trail save/reload persistence check on that Candidate 10 run, confirming everything worked as expected across the preserved unbound pre-Stia workshop slot (Save 7) and the post-Stia persistence slot (Save 9). Finally, a disposable copy of the unbound Candidate 10 save (Slot 6, copied from Save 7) bound to a fresh solo two-chest AP room (generator input `112003`, seed `88832620808607164024`, slot `OT0TwoChest`), checked Wishvale Trail West Stump Chest (`70115` → `10070115`), received its index 0 Small Shield (1 → 2), and persisted cleanly across disk reload and reconnect. (An initial `initialize` attempt hit an in-memory `[LocalBridge]` error halt from pressing Ctrl+F7 against a stale `inbox.txt` request whose `.binding` response already existed; restarting the game cleared the halt.)
 
 ## What we can reproduce today
 
-| Evidence | What it establishes |
-|---|---|
-| Original two-chest room, seed `74188682935974291198` | Wishvale submitted as `10170115` and a second run skipped it. Keep the shipped archive for compatibility tests. |
-| Revised two-chest room, seed `84576831886948881492`, slot `OT0TwoChest` | The server recorded Wishvale as `10070115` and Cerulean as `10070117`. A reconnect skipped the previously submitted Wishvale check. The in-game watch uses treasure IDs `70115` and `70117`. The earlier timing change removed the observed once-per-second stutter. |
-| Revised generator and server | Both seed profiles were exercised against a server. The revised archive has 168 catalog names, two active checks, and two Small Shield placements. Cerulean’s revised AP ID is `10070117`. The shield’s revised AP ID is `10110001`, game item `110001`. |
-| Offline planner | 178 proposed chest mappings include the 168 catalog entries and ten draft entries. Another 198 records or placeholders are excluded. These counts describe this catalog snapshot. Each location still needs evidence for access rules, game observation and reward handling before activation. |
-| Inbound delivery and native rewards | The original prototype has save binding, indexed item delivery and reconciliation. The mod has targeted suppression for the two prototype rewards. The revised sender verifies and submits checks. In the revised room, both shield deliveries persisted across reloads. Replaying index 0 preserved the count. Cerulean’s native Buckler was suppressed, and a fresh connection confirmed the two-shield goal. Campaign goals are covered in later milestones. |
+| Evidence | What it establishes | 
+| ----- | ----- | 
+| Original two-chest room, seed `74188682935974291198` | Wishvale submitted as `10170115` and a second run skipped it. Keep the shipped archive for compatibility tests. | 
+| Revised two-chest room, seed `84576831886948881492`, slot `OT0TwoChest` | The server recorded Wishvale as `10070115` and Cerulean as `10070117`. A reconnect skipped the previously submitted Wishvale check. The in-game watch uses treasure IDs `70115` and `70117`. The earlier timing change removed the observed once-per-second stutter. | 
+| Revised generator and server | Both seed profiles were exercised against a server. The revised archive has 168 catalog names, two active checks, and two Small Shield placements. Cerulean’s revised AP ID is `10070117`. The shield’s revised AP ID is `10110001`, game item `110001`. | 
+| Offline planner | 178 proposed chest mappings include the 168 catalog entries and ten draft entries. Another 198 records or placeholders are excluded. These counts describe this catalog snapshot. Each location still needs evidence for access rules, game observation and reward handling before activation. | 
+| Inbound delivery and native rewards | The original prototype has save binding, indexed item delivery and reconciliation. The mod has targeted suppression for the two prototype rewards. The revised sender verifies and submits checks. In the revised room, both shield deliveries persisted across reloads. Replaying index 0 preserved the count. Cerulean’s native Buckler was suppressed, and a fresh connection confirmed the two-shield goal. Campaign goals are covered in later milestones. | 
+| Candidate 10 start through AP delivery, seed `88832620808607164024` | A fresh Candidate 10 character-creation start persisted through Wishvale Trail save/reload (Save 7 pre-Stia, Save 9 post-Stia), and a disposable copy (Slot 6) bound, checked `70115`, delivered Small Shield index 0, and reloaded cleanly against a fresh generated two-chest room. | 
+| M3 Frostlands route (`OT0Frostlands`, schema 3, input `113001`) | Directed exits (`Menu -> Wishvale <-> Wishvale Trail <-> Cerulean Caverns / West Emberglow Wilds`), four enabled chests (`70115`, `70117`, `1090`, `1092`), four delivered items (2× Small Shield, 1× Inspiriting Plum, 1× Healing Grape) persisted across reload, and excluded Nomos’ Cabin Chest (`70328`) retained its vanilla Eerie Statue reward. |
 
-Baseline code and fixtures are in [the catalog integration commit](https://github.com/Supaku35/Archipelago/commit/7685ee9be25530de46ec3afd3cda1b6f7af75d46). The relevant entry points are [world generation](../__init__.py), [the two-chest sender](../PythonSender/submit_two_chest.py), [reconciliation](../PythonSender/reconcile_ap_items.py) and [the archived seed tests](../test/test_seed_generation.py).
+Baseline code and fixtures are in [the catalog integration commit](https://www.google.com/search?q=https://github.com/Supaku35/Archipelago/commit/7685ee9be25530de46ec3afd3cda1b6f7af75d46). The relevant entry points are 
+
+$$
+suspicious link removed
+$$
+
+, 
+
+$$
+suspicious link removed
+$$
+
+, 
+
+$$
+suspicious link removed
+$$
+
+ and 
+
+$$
+suspicious link removed
+$$
+
+.
 
 ## Milestones and acceptance tests
 
-| Order | Deliverable and dependency | Move on when |
-|---|---|---|
-| **M0 · Chest reporting** — passed for Wishvale | Preserve the original and revised fixtures and their pinned profiles. Keep the second chest available for the rest of the loop. | The server confirms the selected Wishvale ID and skips it on reconnect. The opposite profile refuses the room before the watch starts. |
-| **M1 · Receive what the room sent** — passed in-game | Extend the existing reconciliation and delivery path to the revised profile. Start with read-only history, then one explicitly authorized grant. Use the same two checks to exercise receipt of two identical items at different delivery indices. | Opening each test chest yields one server check. Each received index grants one shield. The native reward is accounted for. Restart, disk reload and reconnect preserve the expected inventory and index. Report the test goal only after its condition holds. |
-| **M2 · A seed, a save and a start** — room isolation and offline Wishvale start passed, character-creation handoff pending | After M1, let the client read supported mappings and enabled locations from versioned slot data. Bind the chosen game save to the room and slot. Build and verify a repeatable post-intro Wishvale start. This removes the need to hard-code each new seed. | Two independently generated seeds connect to their own saves. A mismatched room or save stops before any grant or check. A fresh save can leave and return to Wishvale, use the workshop, save and reload. All four intro pickups stay outside the pool. |
-| **M3 · A small playable Frostlands route** | After M2, connect Wishvale, Wishvale Trail, Cerulean Caverns and West Emberglow Wilds by their actual exits. Enable a few verified easy chests. Add a small supported item pool with sufficient filler for every enabled location. | Walk the generated route on a fresh save. Open two checks out of order, pass through a map change, and reconnect. Enabled chests pay once, an ordinary chest outside the seed gives its vanilla reward, and idle play stays smooth. |
-| **M4 · First progression item that opens a route** | Build on M3 with one region unlock and a real boundary, then both early branches into Flatlands and Woodlands. Model directed exits, story flags and Ribbon/party alternatives. Deliver a progression item from another slot. | Before the unlock, the game and generator agree that the destination is closed. After receipt, both agree which exits and checks open. An unlock for a disconnected region grants access once a connecting route exists. A two-player seed sends progression in both directions and survives reconnect. |
-| **M5 · Early chapters, travelers and combat logic** | With routes working, implement Wealth, Power and Fame chapters 1–2 in small slices. Add recruit, key-item, influence and boss-clear events as their first chapters need them. Preserve Wishvale’s quest order. Extend the item pool with tested grants and equipment tiers. | Test a starting path through its second chapter. The Key to Auguste’s Villa and Documentation of Tytos’s Crimes each unlock the intended chapter step. Required recruits and keys are reachable before use. The generator and a playtester agree on the next beatable chapter. |
-| **M6 · First campaign release candidate for Master of All** | Extend M4–M5 to the eight regions, the three Master chapter 3s and Master of All chapters 1–8. Collect missing boss/gear evidence in chapter order. Add the default goal’s actual game-completion event. | A fresh run reaches the final event under the supported settings without grinding for a required check. The final event reports goal once and reconnect preserves completion. A second slot receives a required item from an OT0 check. The OT0 player can finish with a required item received remotely. |
-| **M7 · Alternative goals** | Traveler Hunt can branch from M5 once the required traveler roster, recruit triggers and availability are documented. Bestower of All follows M6 through the three Bestower arcs and Bestower of All chapters 1–8. | Hunt completes on the configured distinct traveler count, including boundary tests at 1 and 35. Verify the pre–Master of All placement option. Bestower reports only on its chosen ending. Completing an earlier story goal does not finish a Bestower seed. |
-| **M8 · Optional checks, settings and release** | Add each optional family once its prerequisites below work. These can land independently of M7. Publish the supported combinations, installation steps, recovery procedure and a matched world/client/mod release. | Generate and finish representative solo and multiworld seeds. Exercise each enabled family in-game, verify disabled content retains its vanilla behavior, and have another player complete setup and reconnect using the release instructions. |
+| Order | Deliverable and dependency | Move on when | 
+| ----- | ----- | ----- | 
+| **M0 · Chest reporting** — passed for Wishvale | Preserve the original and revised fixtures and their pinned profiles. Keep the second chest available for the rest of the loop. | The server confirms the selected Wishvale ID and skips it on reconnect. The opposite profile refuses the room before the watch starts. | 
+| **M1 · Receive what the room sent** — passed in-game | Extend the existing reconciliation and delivery path to the revised profile. Start with read-only history, then one explicitly authorized grant. Use the same two checks to exercise receipt of two identical items at different delivery indices. | Opening each test chest yields one server check. Each received index grants one shield. The native reward is accounted for. Restart, disk reload and reconnect preserve the expected inventory and index. Report the test goal only after its condition holds. | 
+| **M2 · A seed, a save and a start** — passed in-game | After M1, let the client read supported mappings and enabled locations from versioned slot data. Bind the chosen game save to the room and slot. Build and verify a repeatable post-intro Wishvale start. This removes the need to hard-code each new seed. | Two independently generated seeds connect to their own saves. A mismatched room or save stops before any grant or check. A fresh save can leave and return to Wishvale, use the workshop, save and reload. All four intro pickups stay outside the pool. | 
+| **M3 · A small playable Frostlands route** — passed in-game | After M2, connect Wishvale, Wishvale Trail, Cerulean Caverns and West Emberglow Wilds by their actual exits. Enable a few verified easy chests. Add a small supported item pool with sufficient filler for every enabled location. | Walk the generated route on a fresh save. Open two checks out of order, pass through a map change, and reconnect. Enabled chests pay once, an ordinary chest outside the seed gives its vanilla reward, and idle play stays smooth. | 
+| **M4 · First progression item that opens a route** — next | Build on M3 with one region unlock and a real boundary, then both early branches into Flatlands and Woodlands. Model directed exits, story flags and Ribbon/party alternatives. Deliver a progression item from another slot. | Before the unlock, the game and generator agree that the destination is closed. After receipt, both agree which exits and checks open. An unlock for a disconnected region grants access once a connecting route exists. A two-player seed sends progression in both directions and survives reconnect. | 
+| **M5 · Early chapters, travelers and combat logic** | With routes working, implement Wealth, Power and Fame chapters 1–2 in small slices. Add recruit, key-item, influence and boss-clear events as their first chapters need them. Preserve Wishvale’s quest order. Extend the item pool with tested grants and equipment tiers. | Test a starting path through its second chapter. The Key to Auguste’s Villa and Documentation of Tytos’s Crimes each unlock the intended chapter step. Required recruits and keys are reachable before use. The generator and a playtester agree on the next beatable chapter. | 
+| **M6 · First campaign release candidate for Master of All** | Extend M4–M5 to the eight regions, the three Master chapter 3s and Master of All chapters 1–8. Collect missing boss/gear evidence in chapter order. Add the default goal’s actual game-completion event. | A fresh run reaches the final event under the supported settings without grinding for a required check. The final event reports goal once and reconnect preserves completion. A second slot receives a required item from an OT0 check. The OT0 player can finish with a required item received remotely. | 
+| **M7 · Alternative goals** | Traveler Hunt can branch from M5 once the required traveler roster, recruit triggers and availability are documented. Bestower of All follows M6 through the three Bestower arcs and Bestower of All chapters 1–8. | Hunt completes on the configured distinct traveler count, including boundary tests at 1 and 35. Verify the pre–Master of All placement option. Bestower reports only on its chosen ending. Completing an earlier story goal does not finish a Bestower seed. | 
+| **M8 · Optional checks, settings and release** | Add each optional family once its prerequisites below work. These can land independently of M7. Publish the supported combinations, installation steps, recovery procedure and a matched world/client/mod release. | Generate and finish representative solo and multiworld seeds. Exercise each enabled family in-game, verify disabled content retains its vanilla behavior, and have another player complete setup and reconnect using the release instructions. | 
 
 ### M1 regression procedure
 
 1. **Use the existing revised room.** Keep its server save with Wishvale checked and Cerulean missing. Extend the read-only reconciliation command to show the verified seed, slot, received index, source check, AP item, game item and saved next index. Opening this report must leave inventory and the delivery index untouched.
+
 2. **Establish the save binding.** Use a test save with a known shield count. Inspect it first. Verify refusal on an original-room binding or a different slot. If the current game save is already bound to another seed, use a separate test save for the revised room. Record the room’s already-checked state.
+
 3. **Authorize index 0 once.** Compare shield count before and after, save to disk, fully reload, then reconcile again. A replay of index 0 must preserve the count. If the grant outcome is uncertain, inspect the loaded save and server history before attempting another grant.
+
 4. **Check Cerulean and process index 1.** Verify revised location `10070117`, the second shield and its own index. Check the native Buckler separately from the AP shield. Capture reward behavior on an unopened chest. An already-open observation can prove reporting only. Exercise the two-shield goal and reconnect.
+
 5. **Record the evidence.** Keep the seed name, client/mod revision, server checked set, received indices, inventory deltas and post-reload result. M1 closes when these agree for both deliveries.
 
 ## Natural Wishvale reference
 
 Captured in-game on 2026-11-24. These are observations from one naturally played save. The seeded start retains the LV1 protagonist target and applies starting inventory and chapter availability according to the chosen settings.
 
-| Check | Observed state |
-|---|---|
-| Town | Wishvale, town level 1. Workshop is the only building. Its completion filled about one third of the town bar. |
-| Restoration | **The Restoration Begins**, 0/1. The HUD directs the player to progress through the side story “Rekindling the Flame.” |
-| Next story action | **Rekindling the Flame Pt. 1** is available. The menu says “Speak to Stia in Wishvale.” |
-| Other available quests | Master of Power Ch. 1 — The Scarlet Tyrant. Master of Wealth Ch. 1 — The Covetous Witch. Master of Fame Ch. 1 — The Genius Playwright. |
-| Workshop and travel | The workshop bed offers to restore HP and SP fully. Resting was the only workshop interaction reported. The player could leave Wishvale and re-enter freely. |
-| Party | Protagonist and Stia each at LV6, 140 EXP, 48 EXP to the next level and 30 JP. Protagonist's primary job is a player choice among eight. |
-| Map label | The game menu shows “Woodlands Region” over Wishvale. The design notes group the starting area under Frostlands. Resolve the AP region assignment when implementing region gates. |
+| Check | Observed state | 
+| ----- | ----- | 
+| Town | Wishvale, town level 1. Workshop is the only building. Its completion filled about one third of the town bar. | 
+| Restoration | **The Restoration Begins**, 0/1. The HUD directs the player to progress through the side story “Rekindling the Flame.” | 
+| Next story action | **Rekindling the Flame Pt. 1** is available. The menu says “Speak to Stia in Wishvale.” | 
+| Other available quests | Master of Power Ch. 1 — The Scarlet Tyrant. Master of Wealth Ch. 1 — The Covetous Witch. Master of Fame Ch. 1 — The Genius Playwright. | 
+| Workshop and travel | The workshop bed offers to restore HP and SP fully. Resting was the only workshop interaction reported. The player could leave Wishvale and re-enter freely. | 
+| Party | Protagonist and Stia each at LV6, 140 EXP, 48 EXP to the next level and 30 JP. Protagonist's primary job is a player choice among eight. | 
+| Map label | The game menu shows “Woodlands Region” over Wishvale. The design notes group the starting area under Frostlands. Resolve the AP region assignment when implementing region gates. | 
 
 **Reported inventory on this save**
 
-| Category | Contents |
-|---|---|
-| Consumables | Healing Grape ×1, Olive of Life ×1, Energizing Pomegranate ×1, protagonist's favorite food ×1 |
-| Equipment | Sword of the Watch ×1, Handaxe ×1, base equipment for the chosen job, Buckler ×1, Villager's Clothes ×1, Leather Vest ×1 |
-| Character creation and masteries | Three chosen starting items ×1 each, Vacuum Slice Mastery ×1, two chosen skill masteries ×1 each |
-| Materials and ring | Lumber ×4, Stone ×6, Cloth ×2, Ring of Aelfric the Flamebringer ×1 |
+| Category | Contents | 
+| ----- | ----- | 
+| Consumables | Healing Grape ×1, Olive of Life ×1, Energizing Pomegranate ×1, protagonist's favorite food ×1 | 
+| Equipment | Sword of the Watch ×1, Handaxe ×1, base equipment for the chosen job, Buckler ×1, Villager's Clothes ×1, Leather Vest ×1 | 
+| Character creation and masteries | Three chosen starting items ×1 each, Vacuum Slice Mastery ×1, two chosen skill masteries ×1 each | 
+| Materials and ring | Lumber ×4, Stone ×6, Cloth ×2, Ring of Aelfric the Flamebringer ×1 | 
 
 **2026-11-25 · First Stia conversation, verified in-game.** Before speaking to Stia, the menu says “Speak to Stia in Wishvale.” On the copy, accepting Rekindling the Flame Pt. 1 changed the objective to “Head to North Theatropolis Plains”. The town HUD still showed The Restoration Begins at 0/1. The player saved and reloaded the copy and observed the same quest objective and town counter.
 
 **Seeded-start acceptance test.** Begin at the pre-conversation objective with the workshop available. Accept the quest from Stia, verify the North Theatropolis Plains objective and the 0/1 town counter, then save and reload and check both again. Compare the two natural save slots to identify candidate quest-state changes. The natural reference and offline Candidate 01 both passed this sequence. Repeat it once the new-game handoff is in place.
 
-
 **2026-11-25 · Read-only save comparison.** The two natural saves each contain 105 quest records. Comparing complete serialized rows by `QuestMsdID` found exactly one changed row, `9001035`. The matching in-game objectives are recorded above.
 
-| Field in quest 9001035 | Before speaking to Stia | After accepting and reloading |
-|---|---:|---:|
-| `SeqState` | 1 | 2 |
-| `Progress` | 0 | 1 |
-| `CurrentTaskID` | 0 | 90368 |
-| `ClearNum` | 0 | 0 |
-| `ClearTick` | 0 | 0 |
+| Field in quest 9001035 | Before speaking to Stia | After accepting and reloading | 
+| ----- | ----- | ----- | 
+| `SeqState` | 1 | 2 | 
+| `Progress` | 0 | 1 | 
+| `CurrentTaskID` | 0 | 90368 | 
+| `ClearNum` | 0 | 0 | 
+| `ClearTick` | 0 | 0 | 
 
 The row’s start and update timestamps also changed. Both saves already list `9001035` first in `SaveDataUser.QuestPriority`. The event list grew from 425 to 426 with one added row, `EventMsdID 99515`; all previously recorded events were byte-identical by ID. Treat that event as an observation until independently attributed. Party, inventory, treasure, village buildings, event flags and game variables were byte-identical in their respective top-level properties. Within `SaveDataVillage` only `CurrentBGM` changed. Playtime, position and battle count also differed between the saves.
 
@@ -138,13 +169,13 @@ Use the first three quest fields as a read-only comparison when testing a seeded
 
 Comparing the 344 building slots in event `98036` against live `BeforeStia` gives five changed slots. All five previously had `BuildingDataId = 0`; the other 339 rows match by parsed field values.
 
-| DataIndex | BuildingDataId after | PosX | PosY |
-|---:|---:|---:|---:|
-| 130 | 1000 | 20 | 27 |
-| 134 | 2031 | 18 | 23 |
-| 145 | 2018 | 20 | 30 |
-| 146 | 2015 | 21 | 30 |
-| 163 | 2015 | 22 | 30 |
+| DataIndex | BuildingDataId after | PosX | PosY | 
+| ----- | ----- | ----- | ----- | 
+| 130 | 1000 | 20 | 27 | 
+| 134 | 2031 | 18 | 23 | 
+| 145 | 2018 | 20 | 30 | 
+| 146 | 2015 | 21 | 30 | 
+| 163 | 2015 | 22 | 30 | 
 
 Use the layout and town-task list as read-only reference values for this save. The individual object names, the role of task `1004`, and the changes sufficient for a functioning workshop still need independent verification. Embedded snapshots cover village data, not a complete playable save. Validate the candidate start with the workshop rest prompt, round-trip travel and the recorded Stia transition.
 
@@ -162,24 +193,24 @@ Use the layout and town-task list as read-only reference values for this save. T
 
 These are design targets. Expose a setting to players when the generator, game behavior and test coverage support its choices.
 
-| Family | Design target and first implementation dependency |
-|---|---|
-| Goal, starting path and chapters | Master of All by default, plus Bestower of All and Traveler Hunt. Starting path defaults to random among Wealth, Power and Fame. Regions default on, chapter randomization off. Build the vanilla sequence first. Randomized chapters need both physical gates and placement rules that keep their keys reachable. |
-| Travelers | Optional Only by default, with All and None. Support 0–7 extra starting travelers (default 0) and explicit or random selection when enabled. Hunt forces All and zero extras. The target is 1–35, default 20. By default all traveler placements for Hunt must be at or before Master of All. Test availability before enabling that combination. |
-| Miniboss and blue chests | Miniboss chests default to non-progression, with fully random and off modes. Blue chests default to locked/non-progression. Support locked or unlocked with either placement policy, plus off. Blue Lockpick defaults on, is forced on for locked/fully random and off for unlocked. Verify the physical lock, key delivery, reward replacement and pool restrictions. A hard blue chest needs both rule families. |
-| Gear, skills and economy | Progressive Weapons off by default. Shopsanity off, equipment only or all, with shop costs 0.1–2.0× (default 1.0×). Skillsanity off, filler only or on. JP Tokens optional and off by default. Verify purchase/learn-once signals, money or JP costs and reload behavior before making a purchase or skill progression-bearing. Test the chapter-3 gear guarantee both enabled (default) and disabled with its difficulty warning. |
-| Quest checks and collectibles | Questsanity off by default. Start with a documented quest such as The Last Cask, then test a quest with an influence requirement such as A Stubborn Master. Identify stable flags for keys, music scores and other pickups before activation. Confirm Wishvale advances in vanilla order under every quest setting. |
-| Pacing and navigation | EXP and JP multipliers each 0.5–5.0×, default 1.0×. Spurring Ribbon defaults to start with, with randomized and vanilla-location choices. Chest Radar defaults on. Fast travel defaults to all visited locations, with visited towns only as the alternative. Verify the Ribbon and fast travel cannot bypass logical gates. Retest no-grind assumptions at low EXP. |
+| Family | Design target and first implementation dependency | 
+| ----- | ----- | 
+| Goal, starting path and chapters | Master of All by default, plus Bestower of All and Traveler Hunt. Starting path defaults to random among Wealth, Power and Fame. Regions default on, chapter randomization off. Build the vanilla sequence first. Randomized chapters need both physical gates and placement rules that keep their keys reachable. | 
+| Travelers | Optional Only by default, with All and None. Support 0–7 extra starting travelers (default 0) and explicit or random selection when enabled. Hunt forces All and zero extras. The target is 1–35, default 20. By default all traveler placements for Hunt must be at or before Master of All. Test availability before enabling that combination. | 
+| Miniboss and blue chests | Miniboss chests default to non-progression, with fully random and off modes. Blue chests default to locked/non-progression. Support locked or unlocked with either placement policy, plus off. Blue Lockpick defaults on, is forced on for locked/fully random and off for unlocked. Verify the physical lock, key delivery, reward replacement and pool restrictions. A hard blue chest needs both rule families. | 
+| Gear, skills and economy | Progressive Weapons off by default. Shopsanity off, equipment only or all, with shop costs 0.1–2.0× (default 1.0×). Skillsanity off, filler only or on. JP Tokens optional and off by default. Verify purchase/learn-once signals, money or JP costs and reload behavior before making a purchase or skill progression-bearing. Test the chapter-3 gear guarantee both enabled (default) and disabled with its difficulty warning. | 
+| Quest checks and collectibles | Questsanity off by default. Start with a documented quest such as The Last Cask, then test a quest with an influence requirement such as A Stubborn Master. Identify stable flags for keys, music scores and other pickups before activation. Confirm Wishvale advances in vanilla order under every quest setting. | 
+| Pacing and navigation | EXP and JP multipliers each 0.5–5.0×, default 1.0×. Spurring Ribbon defaults to start with, with randomized and vanilla-location choices. Chest Radar defaults on. Fast travel defaults to all visited locations, with visited towns only as the alternative. Verify the Ribbon and fast travel cannot bypass logical gates. Retest no-grind assumptions at low EXP. | 
 
 ## Open questions and evidence to collect
 
-| Resolve before | Question | Evidence that settles it |
-|---|---|---|
-| M2 | Which post-intro flags and customization choices produce a stable Wishvale start? | Compare a naturally reached workshop save with a fresh seeded start through the first quest, map transition and disk reload. |
-| M3–M4 | Which additional chests can safely replace their native reward? Which map exits remain unknown? | Record before/open/after observations on unopened chests and traverse each candidate exit in both relevant story states. The ten draft mappings, blue chests with missing IDs and blank villa entries can be researched alongside other work. |
-| M5 | How do party count, expected level, influence and gear become generator rules across starting paths? | Compare predicted reachable checks with weak-party runs. Record chapter, party members, combined levels, gear and ordinary XP. Resolve unknown key uses and Macy’s later Wishvale requirement individually. |
-| M6–M7 | What are the missing chapter thresholds, durable winning flags and goal boundaries? | Capture pre/post-boss saves and a reload for each candidate ending. Confirm Traveler Hunt counts unique eligible travelers, including forced recruits under All. |
-| M8 | Which optional checks, prices and resource gates remain practical in a multiworld? | Generate extreme-option seeds and follow a real progression route. Record any forced grind, purchase lockout or quest that can consume its own required item. |
+| Resolve before | Question | Evidence that settles it | 
+| ----- | ----- | ----- | 
+| M2 | Which post-intro flags and customization choices produce a stable Wishvale start? | Compare a naturally reached workshop save with a fresh seeded start through the first quest, map transition and disk reload. | 
+| M3–M4 | Which additional chests can safely replace their native reward? Which map exits remain unknown? | Record before/open/after observations on unopened chests and traverse each candidate exit in both relevant story states. The ten draft mappings, blue chests with missing IDs and blank villa entries can be researched alongside other work. | 
+| M5 | How do party count, expected level, influence and gear become generator rules across starting paths? | Compare predicted reachable checks with weak-party runs. Record chapter, party members, combined levels, gear and ordinary XP. Resolve unknown key uses and Macy’s later Wishvale requirement individually. | 
+| M6–M7 | What are the missing chapter thresholds, durable winning flags and goal boundaries? | Capture pre/post-boss saves and a reload for each candidate ending. Confirm Traveler Hunt counts unique eligible travelers, including forced recruits under All. | 
+| M8 | Which optional checks, prices and resource gates remain practical in a multiworld? | Generate extreme-option seeds and follow a real progression route. Record any forced grind, purchase lockout or quest that can consume its own required item. | 
 
 ## Keeping this guide current
 
@@ -196,3 +227,7 @@ At the end of each milestone, update the opening status and its table row in the
 **2026-11-20 · M1 complete in-game.** Build `506d03f`, seed `84576831886948881492`, slot `OT0TwoChest`. The user confirmed Cerulean submitted `10070117` with Buckler and Small Shield counts unchanged on opening. Delivery index 1 added one Small Shield. After saving and reloading, the shield persisted, the next index was 2 and zero deliveries were pending. The server confirmed the two-shield goal and a fresh connection read it back as complete.
 
 **2026-11-24 · M2 generated-room tests.** The solo two-chest client reads schema 2 mappings from the connected slot, validates them against the AP data package and supported game operations, and checks the selected save before reporting a chest or delivering an item. Generator inputs 112001 and 112002 produced distinct rooms. The user completed the Windows playtest on build `67e2733`. Each matching save retained one Wishvale shield after reload. In both crossed pairings the watch rejected the chest check and delivery authorization failed before a grant.
+
+**2026-11-30 · M2 complete in-game.** Build `7d8e1a9` (mod `0027829`, 16 Python tests and three Lua test suites passing). Player verbally accepted Candidate 10’s live Wishvale start and starter kit (“Everything is working as expected”; no separate Candidate 10 arrival log attached) and confirmed Wishvale Trail save/reload persistence across preserved unbound pre-Stia Save 7 and post-Stia Save 9. A disposable copy (Slot 6) then bound to fresh solo two-chest room `88832620808607164024` (generator input `112003`, slot `OT0TwoChest`), checked `70115` (`10070115`), delivered Small Shield index 0, and persisted across disk reload and reconnect. Next milestone is M3 (small playable Frostlands route).
+
+**2026-11-30 · M3 complete in-game.** Schema-3 `OT0Frostlands` preset (generator input `113001`, slot `OT0Frostlands`). Modeled directed exits across Wishvale, Wishvale Trail, Cerulean Caverns, and West Emberglow Wilds (`Menu -> Wishvale` only). In-game playtest verified all four enabled chests (`70115`, `70117`, `1090`, `1092`), delivered all four randomized items (2× Small Shield, 1× Inspiriting Plum, 1× Healing Grape) across map changes and reload, and confirmed excluded Nomos’ Cabin Chest (`70328`) still granted its vanilla Eerie Statue untouched. Next milestone is M4 (first progression item and real region boundary).

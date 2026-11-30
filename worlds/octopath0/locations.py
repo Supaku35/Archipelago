@@ -493,3 +493,4 @@ CHEST_CATALOG = (
 location_name_to_id = {name: ap_id for _, name, ap_id, _ in CHEST_CATALOG}
 CHEST_BY_TREASURE = {row[3]: row for row in CHEST_CATALOG}
 TWO_CHEST_TEST_IDS = (70117, 70115)
+FROSTLANDS_ROUTE_TEST_IDS = (70115, 70117, 1090, 1092)

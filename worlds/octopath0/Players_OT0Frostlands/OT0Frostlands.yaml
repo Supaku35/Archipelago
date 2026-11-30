@@ -1,0 +1,5 @@
+name: OT0Frostlands
+game: Octopath Traveler 0
+description: M3 Frostlands route integration test preset (4 enabled chests, Nomos' Cabin left vanilla).
+Octopath Traveler 0:
+  frostlands_route_test: true

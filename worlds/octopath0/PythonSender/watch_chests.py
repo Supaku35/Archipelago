@@ -16,20 +16,24 @@ DRAFT_LOCATIONS = {
 }
 
 
-def validate_ids(ids):
+def validate_ids(ids, *, allowed_ids=None):
     ids = tuple(ids)
-    if not ids or len(ids) > 2 or any(type(i) is not int or i not in DRAFT_LOCATIONS for i in ids):
-        raise ValueError('Choose treasure 70115 and/or 70117.')
+    allowed = DRAFT_LOCATIONS if allowed_ids is None else allowed_ids
+    max_count = 2 if allowed_ids is None else len(allowed)
+    if not ids or len(ids) > max_count or any(type(i) is not int or i not in allowed for i in ids):
+        if allowed_ids is None:
+            raise ValueError('Choose treasure 70115 and/or 70117.')
+        raise ValueError('Choose an enabled treasure ID for this room.')
     if len(set(ids)) != len(ids):
         raise ValueError('Duplicate treasure IDs are not allowed.')
     return tuple(sorted(ids))
 
 
 class WatchEvents:
-    def __init__(self, request_id, ids, *, live=False):
+    def __init__(self, request_id, ids, *, live=False, allowed_ids=None):
         self.header = "OT0AP_LIVE_WATCH_V1" if live else "OT0AP_WATCH_V2"
         self.request_id = request_id
-        self.ids = validate_ids(ids)
+        self.ids = validate_ids(ids, allowed_ids=allowed_ids)
         self.save = None
         self.checked = set()
         self.finished = False
@@ -76,10 +80,10 @@ class WatchEvents:
         return status, states, newly_checked, lines[6]
 
 
-def observe_watch(folder, timeout, ids, *, live=False, bound_seed=None):
-    ids = validate_ids(ids)
+def observe_watch(folder, timeout, ids, *, live=False, bound_seed=None, allowed_ids=None):
+    ids = validate_ids(ids, allowed_ids=allowed_ids)
     request_id = uuid.uuid4().hex
-    events = WatchEvents(request_id, ids, live=live)
+    events = WatchEvents(request_id, ids, live=live, allowed_ids=allowed_ids)
     header = 'OT0AP_LIVE_WATCH_QUERY_V1' if live else 'OT0AP_WATCH_QUERY_V2'
     fields = [header, request_id, str(len(ids)), *map(str, ids)]
     if bound_seed is not None:
