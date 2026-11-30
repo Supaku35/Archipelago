@@ -1,4 +1,4 @@
-"""Bind a save, check a chest or deliver an item in a generated solo OT0 room."""
+"""Bind a save, check a chest or deliver an item in a generated OT0 room."""
 import argparse
 import asyncio
 import os
@@ -29,9 +29,19 @@ SCHEMA_CONFIGS = {
             "Inspiriting Plum": (51907, 1),
         },
     },
+    4: {
+        "goal": "enter_flatlands_and_receive_two_small_shields",
+        "treasures": {70115, 70117, 1090, 1092, 2072},
+        "items": {
+            "Flatlands Region Access": (900001, 1),
+            "Small Shield": (110001, 1),
+            "Healing Grape": (51904, 1),
+            "Inspiriting Plum": (51907, 1),
+        },
+    },
 }
 
-ALL_SUPPORTED_TREASURES = (70115, 70117, 1090, 1092)
+ALL_SUPPORTED_TREASURES = (70115, 70117, 1090, 1092, 2072)
 
 
 def package_id(row, field, catalog):
@@ -48,16 +58,23 @@ class GeneratedRoom:
             raise ValueError("Use the numeric seed name printed by the server.")
         self.seed = seed
         self.player = player
+        self.slot = 1
+        self.is_multiworld = False
         self.slot_data = None
         world = Path(__file__).resolve().parents[1]
         self.chests = runpy.run_path(str(world / "locations.py"))["CHEST_BY_TREASURE"]
 
-    def validate_slot(self, data, package):
+    def validate_slot(self, data, package, *, slot=1, slot_info=None):
         if not isinstance(data, dict):
             raise RuntimeError("Missing versioned slot data.")
         schema = data.get("prototype_schema")
         if type(schema) is not int or schema not in SCHEMA_CONFIGS:
             raise RuntimeError(f"Unsupported prototype schema: {schema!r}.")
+        if schema in (2, 3) and slot_info is not None:
+            expect("Solo player slots", list(slot_info), ["1"])
+        self.slot = slot
+        self.is_multiworld = bool(slot_info and len(slot_info) > 1)
+
         config = SCHEMA_CONFIGS[schema]
         expect("Prototype goal", data.get("prototype_goal"), config["goal"])
 

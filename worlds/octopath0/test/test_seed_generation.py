@@ -19,6 +19,7 @@ CAVERN = ("Cerulean Caverns - Southwest Cliff Chest", 10070117, 70117)
 TRAIL = ("Wishvale Trail - West Stump Chest", 10070115, 70115)
 WEW_SE = ("West Emberglow Wilds - Southeast of Save Chest", 10001090, 1090)
 WEW_W = ("West Emberglow Wilds - Western Chest", 10001092, 1092)
+NTP_CF = ("North Theatropolis Plains - Center Fenced", 10002072, 2072)
 
 
 class SeedGenerationTests(unittest.TestCase):
@@ -121,3 +122,28 @@ class SeedGenerationTests(unittest.TestCase):
         self.assertIn(("Cerulean Caverns", "Wishvale Trail"), FROSTLANDS_ROUTE_EXITS)
         self.assertIn(("Wishvale Trail", "West Emberglow Wilds"), FROSTLANDS_ROUTE_EXITS)
         self.assertIn(("West Emberglow Wilds", "Wishvale Trail"), FROSTLANDS_ROUTE_EXITS)
+
+    def test_flatlands_gate_preset_and_two_player_multiworld(self):
+        with tempfile.TemporaryDirectory() as output:
+            subprocess.run([
+                sys.executable, "Generate.py", "--seed", "114001",
+                "--player_files_path", str(WORLD / "Players_OT0Multiworld"),
+                "--outputpath", output, "--spoiler", "0",
+            ], check=True, cwd=WORLD.parents[1],
+                env={**os.environ, "SKIP_REQUIREMENTS_UPDATE": "1"})
+            archive, = Path(output).glob("*.zip")
+            with zipfile.ZipFile(archive) as seed:
+                datafile, = [p for p in seed.namelist() if p.endswith(".archipelago")]
+                data = restricted_loads(zlib.decompress(seed.read(datafile)[1:]))
+
+        self.assertEqual(sorted(data["slot_info"]), [1, 2])
+        for slot in (1, 2):
+            self.assertEqual(data["slot_data"][slot]["prototype_schema"], 4)
+            self.assertEqual(
+                data["slot_data"][slot]["prototype_goal"],
+                "enter_flatlands_and_receive_two_small_shields",
+            )
+            self.assertEqual(len(data["locations"][slot]), 5)
+            # Chest 2072 (10002072) is in North Theatropolis Plains, so progression logic
+            # can never place Flatlands Region Access inside 2072 for the same slot.
+            self.assertNotEqual(data["locations"][slot][10002072], (10900001, slot, 1))

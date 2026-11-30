@@ -39,7 +39,8 @@ def request_save_binding(operation, *, test_mismatch=False, revised=False, room=
 
     request_id = uuid.uuid4().hex
 
-    requested_slot = 2 if test_mismatch else 1
+    actual_slot = getattr(room, "slot", 1) if room is not None else 1
+    requested_slot = (actual_slot + 1) if test_mismatch else actual_slot
     payload = (
         f"OT0AP_BIND_V1\n{request_id}\n{operation}\n"
         f"{seed}\n0\n{requested_slot}\nEND\n"
@@ -119,7 +120,7 @@ def request_save_binding(operation, *, test_mismatch=False, revised=False, room=
 
     expect("Stored seed", lines[4], seed)
     expect("Stored team", lines[5], "0")
-    expect("Stored slot", lines[6], "1")
+    expect("Stored slot", lines[6], str(actual_slot))
     if not re.fullmatch(r"[0-9]{1,7}", lines[7]):
         raise RuntimeError("Invalid live-AP progress.")
     next_index = int(lines[7])

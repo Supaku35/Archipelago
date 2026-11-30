@@ -118,15 +118,16 @@ async def verified_connection(seed, player, slot_data, after_verified=None, *, l
             }]))
             connected = await receive_command(ws, "Connected")
             expect("Team", connected.get("team"), 0)
-            expect("Slot", connected.get("slot"), 1)
+            slot = connected.get("slot")
+            if type(slot) is not int or slot < 1:
+                raise RuntimeError(f"Invalid connected slot: {slot!r}")
 
-            slot_info = connected.get("slot_info", {}).get("1", {})
+            slot_info = connected.get("slot_info", {}).get(str(slot), {})
             expect("Player name", slot_info.get("name"), player)
             expect("Game", slot_info.get("game"), GAME)
             received_slot = connected.get("slot_data")
             if validate_slot is not None:
-                expect("Solo player slots", list(connected["slot_info"]), ["1"])
-                validate_slot(received_slot, game_data)
+                validate_slot(received_slot, game_data, slot=slot, slot_info=connected.get("slot_info", {}))
             else:
                 expect("Slot data", received_slot, slot_data)
             slot_ids = sorted(row["ap_location_id"] for row in received_slot["locations"])
@@ -147,7 +148,7 @@ async def verified_connection(seed, player, slot_data, after_verified=None, *, l
                 raise RuntimeError("Location is both checked and missing.")
             expect("Slot location set", sorted(missing + checked), slot_ids)
 
-            print(f"Slot verified: team 0, slot 1, player {player}", flush=True)
+            print(f"Slot verified: team 0, slot {slot}, player {player}", flush=True)
             print("Slot schema, goal, and game-ID mappings verified.", flush=True)
             print(f"Missing locations: {missing}", flush=True)
             print(f"Checked locations: {checked}", flush=True)

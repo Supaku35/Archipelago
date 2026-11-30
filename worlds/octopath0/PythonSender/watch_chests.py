@@ -80,7 +80,7 @@ class WatchEvents:
         return status, states, newly_checked, lines[6]
 
 
-def observe_watch(folder, timeout, ids, *, live=False, bound_seed=None, allowed_ids=None):
+def observe_watch(folder, timeout, ids, *, live=False, bound_seed=None, bound_slot=1, allowed_ids=None):
     ids = validate_ids(ids, allowed_ids=allowed_ids)
     request_id = uuid.uuid4().hex
     events = WatchEvents(request_id, ids, live=live, allowed_ids=allowed_ids)
@@ -89,7 +89,7 @@ def observe_watch(folder, timeout, ids, *, live=False, bound_seed=None, allowed_
     if bound_seed is not None:
         if not live or len(ids) != 1:
             raise ValueError('Bound watches require a single live chest.')
-        fields = ['OT0AP_BOUND_WATCH_V1', request_id, bound_seed, '0', '1', str(ids[0])]
+        fields = ['OT0AP_BOUND_WATCH_V1', request_id, bound_seed, '0', str(bound_slot), str(ids[0])]
     query = '\n'.join([*fields, 'END', ''])
     publish(folder / 'inbox.txt', query)
     if live:

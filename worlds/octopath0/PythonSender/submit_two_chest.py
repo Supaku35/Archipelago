@@ -58,7 +58,7 @@ async def run(treasure, folder, timeout=600, *, profile="original", room=None):
     if not pending:
         return
     folder.mkdir(parents=True, exist_ok=True)
-    watch_args = {"bound_seed": room.seed, "allowed_ids": set(location_map(room.slot_data))} if room is not None else {}
+    watch_args = {"bound_seed": room.seed, "bound_slot": getattr(room, "slot", 1), "allowed_ids": set(location_map(room.slot_data))} if room is not None else {}
     evidence = observe_watch(folder, timeout, [treasure], live=True, **watch_args)
     if evidence is None:
         print("Cancelled. Nothing submitted.")

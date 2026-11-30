@@ -10,6 +10,11 @@ INSPIRITING_PLUM_NAME = "Inspiriting Plum"
 INSPIRITING_PLUM_ID = 10_051_907
 INSPIRITING_PLUM_GAME_ID = 51907
 
+# M4 Slice 1: Flatlands Region Access (virtual game_item_id -> SaveDataGameVariable 900000180 = 1)
+FLATLANDS_ACCESS_NAME = "Flatlands Region Access"
+FLATLANDS_ACCESS_ID = 10_900_001
+FLATLANDS_ACCESS_GAME_ID = 900001
+
 ITEM_SPECS = {
     ITEM_NAME: {
         "ap_item_id": ITEM_ID,
@@ -29,9 +34,22 @@ ITEM_SPECS = {
         "quantity": 1,
         "progression": False,
     },
+    FLATLANDS_ACCESS_NAME: {
+        "ap_item_id": FLATLANDS_ACCESS_ID,
+        "game_item_id": FLATLANDS_ACCESS_GAME_ID,
+        "quantity": 1,
+        "progression": True,
+    },
 }
 
 FROSTLANDS_ROUTE_ITEM_NAMES = (
+    ITEM_NAME,
+    HEALING_GRAPE_NAME,
+    INSPIRITING_PLUM_NAME,
+)
+
+FLATLANDS_GATE_ITEM_NAMES = (
+    FLATLANDS_ACCESS_NAME,
     ITEM_NAME,
     HEALING_GRAPE_NAME,
     INSPIRITING_PLUM_NAME,

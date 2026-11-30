@@ -1,0 +1,5 @@
+name: OT0Flatlands
+game: Octopath Traveler 0
+description: M4 Flatlands gate test preset (North Theatropolis Plains gated behind Flatlands Region Access).
+Octopath Traveler 0:
+  flatlands_gate_test: true

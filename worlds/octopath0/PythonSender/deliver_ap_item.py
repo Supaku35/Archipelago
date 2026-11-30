@@ -37,7 +37,8 @@ def main(argv=None, *, run_state=None, room=None):
 
     expect("Live seed", binding["seed"], seed)
     expect("Live team", binding["team"], 0)
-    expect("Live slot", binding["slot"], 1)
+    expected_slot = getattr(room, "slot", 1) if room is not None else 1
+    expect("Live slot", binding["slot"], expected_slot)
     if items_by_ap is not None:
         pending = plan_pending(history, binding["next_index"], item_ids=set(items_by_ap))
     else:
@@ -72,7 +73,7 @@ def main(argv=None, *, run_state=None, room=None):
             print(f"Delivering {spec['name']} (AP {item['item']} -> game {bridge_item}, qty {spec['quantity']}).", flush=True)
         payload = (
             f"{header}\n{request_id}\n{binding['token']}\n"
-            f"{seed}\n0\n1\n{index}\n{bridge_item}\nEND\n"
+            f"{seed}\n0\n{expected_slot}\n{index}\n{bridge_item}\nEND\n"
         )
         # An earlier processed response does not confirm this new request.
         run_state["processed"] = False

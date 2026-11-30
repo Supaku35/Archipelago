@@ -41,7 +41,7 @@ def validate_history(packet, *, item_id=EXPECTED_ITEM["item"], item_ids=None):
     return history
 
 
-async def inspect_history(ws, checked, *, revised=False, slot_data=None):
+async def inspect_history(ws, checked, *, revised=False, slot_data=None, multiworld=False):
     if revised:
         slot_data = REVISED_SLOT_DATA
     item_id = EXPECTED_ITEM["item"]
@@ -93,13 +93,16 @@ async def inspect_history(ws, checked, *, revised=False, slot_data=None):
                 if history is None:
                     history = []
                 sources = []
+                progression_names = {"Small Shield", "Flatlands Region Access"}
+                own_sources = []
                 for item in history:
-                    expect("Source slot", item["player"], 1)
                     spec = items_by_ap[item["item"]]
-                    expected_flags = 1 if spec["name"] == "Small Shield" else 0
+                    expected_flags = 1 if spec["name"] in progression_names else 0
                     expect(f"{spec['name']} flags", item["flags"], expected_flags)
-                    sources.append(item["location"])
-                expect("Item sources for checked chests", sorted(sources), sorted(checked))
+                    if item["player"] == 1 and not multiworld:
+                        own_sources.append(item["location"])
+                if not multiworld:
+                    expect("Item sources for checked chests", sorted(own_sources), sorted(checked))
             elif history is None:
                 continue
             print(f"HISTORY VERIFIED: packet index=0, item count={len(history)}", flush=True)
@@ -124,7 +127,8 @@ async def read_verified_history(*, revised=False, room=None):
 
     async def capture(ws, checked, slot_data=None):
         nonlocal history
-        history = await inspect_history(ws, checked, revised=revised, slot_data=slot_data if room else None)
+        is_mw = bool(room and getattr(room, "is_multiworld", False))
+        history = await inspect_history(ws, checked, revised=revised, slot_data=slot_data if room else None, multiworld=is_mw)
 
     if room is not None:
         await room.verify(capture)

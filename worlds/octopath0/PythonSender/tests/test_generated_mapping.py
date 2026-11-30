@@ -1,4 +1,4 @@
-import copy
+﻿import copy
 from pathlib import Path
 import sys
 import unittest
@@ -46,7 +46,7 @@ class GeneratedMappingTests(unittest.TestCase):
 
     def test_reject_unsupported_schema_unsafe_grants_and_swapped_treasures(self):
         for key, value in (("prototype_schema", True), ("prototype_schema", 3),
-                           ("prototype_schema", 4), ("prototype_goal", "other")):
+                           ("prototype_schema", 4), ("prototype_schema", 5), ("prototype_goal", "other")):
             with self.assertRaises(RuntimeError):
                 self.room.validate_slot(dict(self.slot, **{key: value}), self.package)
         for key, value in (("game_item_id", 110000), ("quantity", True), ("quantity", 2)):
@@ -76,3 +76,30 @@ class GeneratedMappingTests(unittest.TestCase):
         bad_chest["locations"][3]["game_treasure_id"] = 70328
         with self.assertRaises(RuntimeError):
             room.validate_slot(bad_chest, package)
+
+    def test_flatlands_schema_four_multiworld_slot(self):
+        room = GeneratedRoom("114001", "OT0FlatlandsP2")
+        slot = {
+            "prototype_schema": 4,
+            "prototype_goal": "enter_flatlands_and_receive_two_small_shields",
+            "locations": [
+                {"name": "Wishvale Trail - West Stump Chest", "ap_location_id": 50001, "game_treasure_id": 70115},
+                {"name": "Cerulean Caverns - Southwest Cliff Chest", "ap_location_id": 50002, "game_treasure_id": 70117},
+                {"name": "West Emberglow Wilds - Southeast of Save Chest", "ap_location_id": 50003, "game_treasure_id": 1090},
+                {"name": "West Emberglow Wilds - Western Chest", "ap_location_id": 50004, "game_treasure_id": 1092},
+                {"name": "North Theatropolis Plains - Center Fenced Chest", "ap_location_id": 50005, "game_treasure_id": 2072},
+            ],
+            "items": [
+                {"name": "Flatlands Region Access", "ap_item_id": 91000, "game_item_id": 900001, "quantity": 1},
+                {"name": "Small Shield", "ap_item_id": 91001, "game_item_id": 110001, "quantity": 1},
+                {"name": "Healing Grape", "ap_item_id": 91002, "game_item_id": 51904, "quantity": 1},
+                {"name": "Inspiriting Plum", "ap_item_id": 91003, "game_item_id": 51907, "quantity": 1},
+            ],
+        }
+        package = {
+            "location_name_to_id": {r["name"]: r["ap_location_id"] for r in slot["locations"]},
+            "item_name_to_id": {i["name"]: i["ap_item_id"] for i in slot["items"]},
+        }
+        room.validate_slot(slot, package, slot=2, slot_info={"1": {"name": "P1"}, "2": {"name": "OT0FlatlandsP2"}})
+        self.assertEqual(room.slot, 2)
+        self.assertTrue(room.is_multiworld)
