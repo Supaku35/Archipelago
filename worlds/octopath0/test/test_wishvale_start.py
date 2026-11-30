@@ -142,6 +142,53 @@ class WishvaleStartTests(unittest.TestCase):
         self.assertEqual(equipped[902], equips[902])
         self.assertEqual(equipped[start.STIA], equips[start.STIA])
 
+    def test_live_starter_restores_skipped_rewards_and_shared_equipment_once(self):
+        prefix, donor = start.document(self.world)
+        bag = start.records(donor["SaveDataItem"], "ItemMsdID")
+        for ident in (99134, 101100, 130052, 150330, 110001, 120002, 130001, 107001, 103001):
+            bag.pop(ident, None)
+        donor["SaveDataItem"].value = start.encode_rows(bag)
+        eq = start.records(donor["SaveDataPCSetEquip"], "PCMsdID")
+        eq[908]["EquipWeaponMsdID"].value = struct.pack("<3i", 2, 0, 0)
+        eq[908]["EquipArmorMsdID"].value = struct.pack("<4i", 3, 0, 0, 0)
+        donor["SaveDataPCSetEquip"].value = start.encode_rows(eq)
+        raw = prefix + start.encode_tags(donor) + bytes(4)
+        kit = (8, 107001, 103001, 110001, 120002, 130001, 230, 48, 275, 51)
+        result = start.build(self.world, raw, outside_workshop=True, starter=kit)
+        _, doc = start.document(result)
+        items = start.records(doc["SaveDataItem"], "ItemMsdID")
+        for ident in (99134, 101100, 130052, 150330, 107001, 110001, 120002, 130001):
+            self.assertEqual(start.integer(items[ident]["Num"]), 1)
+        self.assertEqual(start.integer(items[103001]["Num"]), 2)
+        outfits = start.records(doc["SaveDataPCSetEquip"], "PCMsdID")
+        self.assertEqual(start.int_list(outfits[908]["EquipArmorMsdID"]), (120002, 130001, 110001))
+        self.assertEqual(start.int_list(outfits[908]["EquipWeaponMsdID"]), (107001, 103001))
+        pcs = start.records(doc["SaveDataPC"], "PCMsdID")
+        for ident, values in ((900, (230, 48)), (40204, (275, 51))):
+            self.assertEqual(tuple(start.integer(pcs[ident][k]) for k in ("NowHp", "NowSp")), values)
+        self.assertEqual(doc["SaveNames"], donor["SaveNames"])
+        self.assertEqual(start.build(self.world, result, outside_workshop=True, starter=kit), result)
+
+    def test_live_starter_keeps_chosen_food_variant_and_builds_missing_job_item(self):
+        prefix, donor = start.document(self.world)
+        stock = start.records(donor["SaveDataItem"], "ItemMsdID")
+        alternate = stock.pop(99134)
+        start.set_int(alternate, "ItemMsdID", 99139)
+        stock[99139] = alternate
+        avatar = start.fields(donor["SaveDataMainCharacter"])
+        start.set_int(avatar, "JobID", 6)
+        start.set_int(avatar, "ReleasedJob", 1 << 6)
+        donor["SaveDataMainCharacter"].value = start.encode_tags(avatar)
+        donor["SaveDataItem"].value = start.encode_rows(stock)
+        raw = prefix + start.encode_tags(donor) + bytes(4)
+        kit = (6, 105001, 104001, 110001, 120001, 130002, 250, 45, 270, 50)
+        _, doc = start.document(start.build(self.world, raw, outside_workshop=True, starter=kit))
+        items = start.records(doc["SaveDataItem"], "ItemMsdID")
+        self.assertNotIn(99134, items)
+        self.assertEqual(start.integer(items[99139]["Num"]), 1)
+        self.assertEqual(start.integer(items[105001]["ItemMsdID"]), 105001)
+        self.assertEqual(start.integer(items[105001]["Num"]), 1)
+
     def test_existing_slot_survives_cli(self):
         with TemporaryDirectory() as directory:
             template = Path(directory) / "template.gvas"

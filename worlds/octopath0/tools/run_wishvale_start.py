@@ -86,7 +86,10 @@ def serve(template, roots, bridge, decoder=None):
         until((session / "donor").exists, 1800, "Timed out waiting for job confirmation")
         donor = probe.with_name(prefix + "_character.sav")
         character = start.unpack_save(donor, decoder)
-        candidate = start.build(template, character, outside_workshop=True)
+        if not (session / "starter").is_file():
+            raise ValueError("Install the matching starter-kit Lua script before starting a new run")
+        starter = tuple(map(int, (session / "starter").read_text(encoding="ascii").split()))
+        candidate = start.build(template, character, outside_workshop=True, starter=starter)
         result_path = probe.with_name(prefix + "_wishvale.sav")
         with result_path.open("xb") as stream:
             result = result_path

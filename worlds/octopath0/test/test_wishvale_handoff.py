@@ -55,11 +55,17 @@ class HandoffTests(unittest.TestCase):
             (session / "probe").touch()
             expect(session / "located")
             (session / "armed").touch()
+            _, doc = handoff.start.document(self.character)
+            job = handoff.start.integer(handoff.start.fields(doc["SaveDataMainCharacter"])["JobID"])
+            eq = handoff.start.records(doc["SaveDataPCSetEquip"], "PCMsdID")[900 + job]
+            head, body, shield = handoff.start.int_list(eq["EquipArmorMsdID"])
+            starter = (job, *handoff.start.int_list(eq["EquipWeaponMsdID"]), shield, head, body, 250, 45, 270, 50)
+            (session / "starter").write_text(" ".join(map(str, starter)))
             slot("character").write_bytes(wrap(self.character))
             (session / "donor").touch()
             expect(session / "ready")
             self.assertEqual(slot("wishvale").read_bytes(), wrap(handoff.start.build(
-                self.world, self.character, outside_workshop=True)))
+                self.world, self.character, outside_workshop=True, starter=starter)))
             if reject:
                 (session / "stopped").write_text("engine rejected the staged slot")
             else:

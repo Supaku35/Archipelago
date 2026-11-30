@@ -1,6 +1,7 @@
 """Build an offline pre-Stia Wishvale test slot from the recorded world and a starter character."""
 import argparse
 from collections import Counter
+from copy import deepcopy
 import ctypes
 from dataclasses import dataclass
 import hashlib
@@ -196,7 +197,7 @@ def unpack_save(path, decoder=None):
     return target.raw[:size]
 
 
-def build(template, character, name=None, *, outside_workshop=False):
+def build(template, character, name=None, *, outside_workshop=False, starter=None):
     require(hashlib.sha256(template).hexdigest() == WORLD_SHA256,
             "World template must be the verified pre-Stia reference")
     prefix, world = document(template)
@@ -232,9 +233,18 @@ def build(template, character, name=None, *, outside_workshop=False):
     world["SaveDataUser"].value = encode_tags(user)
 
     pcs = records(world["SaveDataPC"], "PCMsdID")
-    # Start with low current HP/SP so the workshop can establish native full values.
-    for ident in (HERO, STIA):
-        for key, value in (("NowLv", 1), ("Exp", 0), ("NowHp", 1), ("NowSp", 0)):
+    # Offline bed-test fixtures keep their recovery baseline. Live starts use
+    # the two LV1 stat rows from the installed game and top up after equipping.
+    health = {HERO: (1, 0), STIA: (1, 0)}
+    if starter is not None:
+        require(len(starter) == 10 and starter[0] == job, "Starter data does not match the chosen job")
+        _, main, sub, shield, head, body, hp, sp, stia_hp, stia_sp = starter
+        require(all(0 < v < 100000 for v in (hp, sp, stia_hp, stia_sp)), "Invalid LV1 HP/SP")
+        require(all(101000 <= v < 109000 for v in (main, sub)) and 110000 <= shield < 120000
+                and 120000 <= head < 130000 and 130000 <= body < 140000, "Unexpected job equipment: " + str(starter[1:6]))
+        health = {HERO: (hp, sp), STIA: (stia_hp, stia_sp)}
+    for ident, (hp, sp) in health.items():
+        for key, value in (("NowLv", 1), ("Exp", 0), ("NowHp", hp), ("NowSp", sp)):
             set_int(pcs[ident], key, value)
     world["SaveDataPC"].value = encode_rows(pcs)
 
@@ -244,6 +254,12 @@ def build(template, character, name=None, *, outside_workshop=False):
         require(HERO_ROWS <= local.keys() and HERO_ROWS <= source.keys(), "Incomplete protagonist job records")
         for ident in HERO_ROWS:
             local[ident] = source[ident]
+        if starter is not None and key == "SaveDataPCSetEquip":
+            outfit = local[HERO + job]
+            # The database orders armor shield/head/body. The save orders it head/body/shield.
+            for slot, values in (("EquipWeaponMsdID", (main, sub)), ("EquipArmorMsdID", (head, body, shield))):
+                require(len(int_list(outfit[slot])) == len(values), "Unexpected equipment slot count")
+                outfit[slot].value = struct.pack("<" + "i" * (len(values) + 1), len(values), *values)
         if key == "SaveDataPCSkillBoard":
             for ident in (*HERO_ROWS, STIA):
                 set_int(local[ident], "NowJp", 0)
@@ -259,11 +275,26 @@ def build(template, character, name=None, *, outside_workshop=False):
     # row. Only bringing Stia into the party requires reconciling inventory.
     equips = records(world["SaveDataPCSetEquip"], "PCMsdID")
     hero_gear = equipped_items(equips[HERO + job])
-    for ident, worn_by_stia in equipped_items(equips[STIA]).items():
-        minimum = worn_by_stia + hero_gear[ident]
+    minima = equipped_items(equips[STIA])
+    if starter is not None:
+        minima.update(hero_gear)
+        for ident in (101100, 130052, 150330):
+            minima[ident] = max(1, minima[ident])
+        # Keep any supplied favorite-dish variant. Both natural starts used
+        # 99134; its display name comes from this character's SaveNames.
+        if not any(i in bag and integer(bag[i]["Num"]) > 0 for i in range(99134, 99142)):
+            minima[99134] = 1
+    else:
+        for ident in minima:
+            minima[ident] += hero_gear[ident]
+    for ident, minimum in minima.items():
         if ident not in bag:
-            require(ident in stock, f"Missing equipped item record {ident}")
-            bag[ident] = stock[ident]
+            if ident in stock:
+                bag[ident] = deepcopy(stock[ident])
+            else:
+                require(starter is not None and ident in hero_gear, f"Missing equipped item record {ident}")
+                bag[ident] = deepcopy(stock[101100])
+                set_int(bag[ident], "ItemMsdID", ident)
             set_int(bag[ident], "Num", minimum)
         elif integer(bag[ident]["Num"]) < minimum:
             set_int(bag[ident], "Num", minimum)
