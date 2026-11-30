@@ -1,0 +1,7 @@
+name: OT0BranchesP1
+game: Octopath Traveler 0
+description: M4 Slice 2 two-player early branches (Flatlands + Woodlands) test preset
+Octopath Traveler 0:
+  progression_balancing: 50
+  accessibility: full
+  early_branches_test: true

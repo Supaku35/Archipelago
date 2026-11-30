@@ -39,9 +39,20 @@ SCHEMA_CONFIGS = {
             "Inspiriting Plum": (51907, 1),
         },
     },
+    5: {
+        "goal": "enter_flatlands_and_woodlands_and_receive_two_small_shields",
+        "treasures": {70115, 70117, 1090, 1092, 2072, 80},
+        "items": {
+            "Flatlands Region Access": (900001, 1),
+            "Woodlands Region Access": (900002, 1),
+            "Small Shield": (110001, 1),
+            "Healing Grape": (51904, 1),
+            "Inspiriting Plum": (51907, 1),
+        },
+    },
 }
 
-ALL_SUPPORTED_TREASURES = (70115, 70117, 1090, 1092, 2072)
+ALL_SUPPORTED_TREASURES = (70115, 70117, 1090, 1092, 2072, 80)
 
 
 def package_id(row, field, catalog):

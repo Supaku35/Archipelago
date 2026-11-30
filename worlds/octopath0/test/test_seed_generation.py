@@ -19,7 +19,7 @@ CAVERN = ("Cerulean Caverns - Southwest Cliff Chest", 10070117, 70117)
 TRAIL = ("Wishvale Trail - West Stump Chest", 10070115, 70115)
 WEW_SE = ("West Emberglow Wilds - Southeast of Save Chest", 10001090, 1090)
 WEW_W = ("West Emberglow Wilds - Western Chest", 10001092, 1092)
-NTP_CF = ("North Theatropolis Plains - Center Fenced", 10002072, 2072)
+NTP_CF = ("North Theatropolis Plains - Center Fenced Chest", 10002072, 2072)
 
 
 class SeedGenerationTests(unittest.TestCase):
@@ -147,3 +147,28 @@ class SeedGenerationTests(unittest.TestCase):
             # Chest 2072 (10002072) is in North Theatropolis Plains, so progression logic
             # can never place Flatlands Region Access inside 2072 for the same slot.
             self.assertNotEqual(data["locations"][slot][10002072], (10900001, slot, 1))
+
+    def test_early_branches_two_player_multiworld(self):
+        with tempfile.TemporaryDirectory() as output:
+            subprocess.run([
+                sys.executable, "Generate.py", "--seed", "114002",
+                "--player_files_path", str(WORLD / "Players_OT0EarlyBranches"),
+                "--outputpath", output, "--spoiler", "0",
+            ], check=True, cwd=WORLD.parents[1],
+                env={**os.environ, "SKIP_REQUIREMENTS_UPDATE": "1"})
+            archive, = Path(output).glob("*.zip")
+            with zipfile.ZipFile(archive) as seed:
+                datafile, = [p for p in seed.namelist() if p.endswith(".archipelago")]
+                data = restricted_loads(zlib.decompress(seed.read(datafile)[1:]))
+
+        self.assertEqual(sorted(data["slot_info"]), [1, 2])
+        for slot in (1, 2):
+            sd = data["slot_data"][slot]
+            self.assertEqual(sd["prototype_schema"], 5)
+            self.assertEqual(sd["prototype_goal"], "enter_flatlands_and_woodlands_and_receive_two_small_shields")
+            self.assertEqual(len(sd["locations"]), 6)
+            self.assertEqual(len(sd["items"]), 5)
+            # Chest 2072 (Flatlands) cannot hold own Flatlands Region Access;
+            # Chest 80 (Woodlands) cannot hold own Woodlands Region Access.
+            self.assertNotEqual(data["locations"][slot][10002072], (10900001, slot, 1))
+            self.assertNotEqual(data["locations"][slot][10000080], (10900002, slot, 1))
